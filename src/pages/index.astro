@@ -91,7 +91,7 @@ const allPosts = await getPosts();
 							<article class="post-card">
 								<div class="post-content">
 									<h3>
-										<a href={`/posts/${post.slug}`}>{post.title}</a>
+									<a href={`${import.meta.env.BASE_URL}posts/${post.slug}/`}>{post.title}</a>
 									</h3>
 									{post.description && (
 										<p class="description">{post.description}</p>
