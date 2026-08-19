@@ -9,7 +9,7 @@ const {pageTitle} = Astro.props;
 <html lang="zh-CN">
 	<head>
 		<meta charset="utf-8" />
-		<link rel="icon" href="/favicon.ico" />
+		<link rel="icon" href={`${import.meta.env.BASE_URL}favicon.ico`} />
 		<meta name="viewport" content="width=device-width" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{pageTitle || site.name}</title>
@@ -20,4 +20,3 @@ const {pageTitle} = Astro.props;
 		<script src="../scripts/WallpaperRender.ts"></script>
 	</body>
 </html>
-
