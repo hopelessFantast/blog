@@ -1,0 +1,407 @@
+---
+// 壁纸选择器组件 - 统一壁纸，不区分主题
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+// 动态导入所有壁纸
+const wallpaperModules = import.meta.glob(
+  '/src/assets/wallpapers/**/*.{jpg,jpeg,png,webp,gif}',
+  { eager: true },
+) as Record<string, { default: ImageMetadata }>;
+
+interface WallpaperItem {
+  thumb: string;
+  src: string;
+  name: string;
+}
+
+const images: WallpaperItem[] = [];
+
+for (const [path, mod] of Object.entries(wallpaperModules)) {
+  const img = mod?.default;
+  if (!img) continue;
+  try {
+    const full = await getImage({ src: img, width: 1920, format: 'webp' });
+    const thumb = await getImage({ src: img, width: 240, format: 'webp' });
+    const item: WallpaperItem = {
+      thumb: thumb.src,
+      src: full.src,
+      name: path.split('/').pop() ?? ''
+    };
+    images.push(item);
+  } catch {
+    // 跳过无法优化的图片
+  }
+}
+
+images.sort((a, b) => a.name.localeCompare(b.name));
+---
+
+<!-- 壁纸选择卡片 -->
+<div id="wallpaper-card" class="wallpaper-card">
+  <!-- 头部 -->
+  <div class="card-header">
+    <span class="card-title">壁纸</span>
+    <div class="header-actions">
+      <span id="wallpaper-count" class="count-badge"></span>
+      <button id="wallpaper-close" class="icon-btn" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- 壁纸网格 -->
+  <div id="wallpaper-grid" class="wallpaper-grid">
+    <!-- JS 动态填充 -->
+  </div>
+
+  <!-- 底部清除按钮 -->
+  <div class="card-footer">
+    <button id="wallpaper-clear" class="clear-btn">
+      清除壁纸
+    </button>
+  </div>
+</div>
+
+<style>
+  /* 主卡片 - 磨砂玻璃效果 */
+  .wallpaper-card {
+    position: fixed;
+    bottom: 80px;
+    left: 20px;
+    z-index: 200;
+    width: 288px;
+    max-height: 480px;
+
+    /* 磨砂玻璃效果 */
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+
+    /* 动画效果 */
+    transform: scale(0.95);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  :global(.dark) .wallpaper-card {
+    background: rgba(31, 41, 55, 0.85);
+    border: 1px solid rgba(75, 85, 99, 0.3);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  }
+
+  .wallpaper-card.active {
+    transform: scale(1);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* 卡片头部 */
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    flex-shrink: 0;
+  }
+
+  :global(.dark) .card-header {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .card-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .count-badge {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    opacity: 0.6;
+  }
+
+  .icon-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 4px;
+    background: none;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--text-secondary);
+    transition: all 0.15s;
+  }
+
+  .icon-btn:hover {
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--text-primary);
+  }
+
+  :global(.dark) .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .icon-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* 壁纸网格 */
+  .wallpaper-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 12px;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .wallpaper-grid::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .wallpaper-grid::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 2px;
+  }
+
+  :global(.dark) .wallpaper-grid::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  /* 壁纸项 */
+  :global(.wallpaper-item) {
+    aspect-ratio: 1;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    background: none;
+    border: 2px solid transparent;
+    padding: 0;
+    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  :global(.wallpaper-item:hover) {
+    transform: scale(1.05);
+  }
+
+  :global(.wallpaper-item:active) {
+    transform: scale(0.95);
+  }
+
+  :global(.wallpaper-item.selected) {
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  }
+
+  :global(.wallpaper-item img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* 底部按钮 */
+  .card-footer {
+    padding: 8px 12px 12px;
+    flex-shrink: 0;
+  }
+
+  .clear-btn {
+    width: 100%;
+    padding: 8px;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    background: none;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .clear-btn:hover {
+    color: var(--accent-color);
+    background: rgba(37, 99, 235, 0.08);
+  }
+
+  /* 响应式 */
+  @media (max-width: 768px) {
+    .wallpaper-card {
+      left: 1rem;
+      right: 1rem;
+      bottom: 1rem;
+      width: auto;
+      transform: scale(0.95);
+    }
+
+    .wallpaper-card.active {
+      transform: scale(1);
+    }
+  }
+</style>
+
+<script define:vars={{ images }}>
+  const card = document.getElementById('wallpaper-card');
+  const grid = document.getElementById('wallpaper-grid');
+  const closeBtn = document.getElementById('wallpaper-close');
+  const clearBtn = document.getElementById('wallpaper-clear');
+  const countEl = document.getElementById('wallpaper-count');
+  const wallpaperToggle = document.querySelector('.wallpaper-toggle');
+
+  let isOpen = false;
+
+  // 使用 WallpaperRender.ts 的函数
+  function applyWallpaper(src) {
+    if (window.applyWallpaper) {
+      window.applyWallpaper(src);
+    }
+  }
+
+  function selectWallpaper(src) {
+    localStorage.setItem('wallpaper', src);
+    applyWallpaper(src);
+    closeCard();
+    highlightSelected();
+  }
+
+  function clearWallpaper() {
+    localStorage.setItem('wallpaper', 'none');
+    applyWallpaper('');
+    highlightSelected();
+  }
+
+  function highlightSelected() {
+    const current = localStorage.getItem('wallpaper');
+    grid.querySelectorAll('button').forEach(b => {
+      const src = b.getAttribute('data-src');
+      if (src === current) {
+        b.classList.add('selected');
+      } else {
+        b.classList.remove('selected');
+      }
+    });
+  }
+
+  function renderGrid() {
+    countEl.textContent = `${images.length} 张`;
+
+    grid.innerHTML = images.map(item => `
+      <button
+        class="wallpaper-item"
+        data-src="${item.src}"
+        aria-label="选择壁纸"
+      >
+        <img
+          src="${item.thumb}"
+          alt="壁纸"
+          loading="lazy"
+          decoding="async"
+        />
+      </button>
+    `).join('');
+
+    grid.querySelectorAll('button').forEach(b => {
+      b.addEventListener('click', () => {
+        const src = b.getAttribute('data-src');
+        selectWallpaper(src);
+      });
+    });
+
+    highlightSelected();
+  }
+
+  function openCard() {
+    isOpen = true;
+    renderGrid();
+    card.classList.add('active');
+  }
+
+  function closeCard() {
+    isOpen = false;
+    card.classList.remove('active');
+  }
+
+  function toggleCard() {
+    isOpen ? closeCard() : openCard();
+  }
+
+  wallpaperToggle?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleCard();
+  });
+
+  closeBtn?.addEventListener('click', () => closeCard());
+  clearBtn?.addEventListener('click', () => clearWallpaper());
+
+  document.addEventListener('click', (e) => {
+    if (isOpen && !card.contains(e.target) && !wallpaperToggle?.contains(e.target)) {
+      closeCard();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isOpen) {
+      closeCard();
+    }
+  });
+
+  // 页面加载时恢复壁纸 - 等待 WallpaperRender.ts 加载完成
+  function restoreWallpaper() {
+    let saved = localStorage.getItem('wallpaper');
+
+    if (saved === 'none') {
+      applyWallpaper('');
+      return;
+    }
+
+    // 如果没有保存过壁纸，使用第一张作为默认壁纸
+    if (!saved && images.length > 0) {
+      saved = images[0].src;
+      localStorage.setItem('wallpaper', saved);
+    }
+
+    if (saved) {
+      applyWallpaper(saved);
+    }
+  }
+
+  // 等待 DOM 和 WallpaperRender.ts 完全加载
+  function init() {
+    // 检查 applyWallpaper 是否已加载
+    if (window.applyWallpaper) {
+      restoreWallpaper();
+    } else {
+      // 等待 100ms 后重试
+      setTimeout(init, 100);
+    }
+  }
+
+  // DOMContentLoaded 后再初始化
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+</script>

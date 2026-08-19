@@ -1,17 +1,126 @@
 ---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { site } from "../site.config";
+import "../styles/index.css";
 
+// 使用文件系统 API 读取 posts 目录下的所有 .md 文件
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import matter from 'gray-matter';
+
+interface Post {
+	title: string;
+	description?: string;
+	tags: string[];
+	date?: string;
+	slug: string;
+}
+
+function normalizeTags(value: unknown): string[] {
+	const values = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
+
+	return values
+		.filter((tag): tag is string => typeof tag === 'string')
+		.map(tag => tag.trim())
+		.filter(Boolean)
+		.slice(0, 3);
+}
+
+async function getPosts(): Promise<Post[]> {
+	const posts: Post[] = [];
+	const postsDir = join(process.cwd(), 'src/pages/posts');
+
+	async function scanDir(dir: string, prefix: string = ''): Promise<void> {
+		try {
+			const entries = await readdir(dir, { withFileTypes: true });
+
+			for (const entry of entries) {
+				const fullPath = join(dir, entry.name);
+				const slug = prefix ? `${prefix}/${entry.name}` : entry.name;
+
+				if (entry.isDirectory()) {
+					await scanDir(fullPath, slug);
+				} else if (entry.isFile() && entry.name.endsWith('.md')) {
+					const content = await readFile(fullPath, 'utf-8');
+					const { data } = matter(content);
+
+					posts.push({
+						title: data.title || entry.name.replace('.md', ''),
+						description: data.description,
+						tags: normalizeTags(data.tags),
+						date: data.date,
+						slug: slug.replace('.md', '')
+					});
+				}
+			}
+		} catch (e) {
+			console.error('Error reading posts:', e);
+		}
+	}
+
+	await scanDir(postsDir);
+	return posts.sort((a, b) => {
+		if (a.date && b.date) {
+			return new Date(b.date).getTime() - new Date(a.date).getTime();
+		}
+		return 0;
+	});
+}
+
+const allPosts = await getPosts();
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<!-- <link rel="icon" type="image/svg+xml" href="/favicon.svg" /> -->
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>HopelessFantast's Blog</title>
-	</head>
-	<body>
-		<h1>Hello,Astro</h1>
-	</body>
-</html>
+<BaseLayout pageTitle={site.name}>
+	<main class="main-content">
+		<div class="content-wrapper">
+			<section class="hero-section glass-panel">
+				<h1 class="hero-title">欢迎来到HopelessFantast的博客</h1>
+				<p class="hero-subtitle">像从前一样，热情又虚伪，新鲜又浪漫</p>
+
+				<div class="custom-content">
+					<p>个人的博客</p>
+					<p>主要基于Astro+Typescript,练手项目</p>
+				</div>
+			</section>
+
+			<section class="latest-posts-section glass-panel">
+				<h2 class="section-title">最新文章</h2>
+				<div class="posts-list">
+					{allPosts.length > 0 ? (
+						allPosts.slice(0, 2).map(post => (
+							<article class="post-card">
+								<div class="post-content">
+									<h3>
+										<a href={`/posts/${post.slug}`}>{post.title}</a>
+									</h3>
+									{post.description && (
+										<p class="description">{post.description}</p>
+									)}
+									<div class="post-footer">
+										{post.tags.length > 0 && (
+											<div class="post-tags" aria-label="文章标签">
+												{post.tags.map(tag => <span class="tag">{tag}</span>)}
+											</div>
+										)}
+										{post.date && (
+											<time class="date">{post.date}</time>
+										)}
+									</div>
+								</div>
+							</article>
+						))
+					) : (
+						<div class="empty-state">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+								<path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>
+								<polyline points="13 2 13 9 20 9"/>
+							</svg>
+							<p>暂无文章</p>
+							<span>开始创作你的第一篇文章吧</span>
+						</div>
+					)}
+				</div>
+			</section>
+		</div>
+	</main>
+</BaseLayout>

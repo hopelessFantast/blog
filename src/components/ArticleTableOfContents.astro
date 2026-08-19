@@ -1,0 +1,102 @@
+---
+import { ListTree } from '@lucide/astro';
+---
+
+<aside class="article-toc glass-panel" aria-label="文章目录" data-article-toc>
+  <div class="article-toc-header">
+    <ListTree size={18} strokeWidth={1.8} aria-hidden="true" />
+    <h2>文章目录</h2>
+  </div>
+  <nav aria-label="文章内部结构">
+    <ol class="article-toc-list" data-article-toc-list></ol>
+  </nav>
+</aside>
+
+<script>
+  const article = document.querySelector<HTMLElement>('[data-article-body]');
+  const toc = document.querySelector<HTMLElement>('[data-article-toc]');
+  const tocList = document.querySelector<HTMLOListElement>('[data-article-toc-list]');
+
+  if (article && toc && tocList) {
+    const headings = Array.from(article.querySelectorAll<HTMLElement>('h1, h2, h3, h4'));
+    const usedIds = new Set<string>();
+
+    const createHeadingId = (text: string) => {
+      const base = text
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '-')
+        .replace(/[^\w\u4e00-\u9fff-]/g, '')
+        .replace(/^-+|-+$/g, '') || 'section';
+
+      let id = base;
+      let index = 2;
+
+      while (usedIds.has(id) || document.getElementById(id)) {
+        id = `${base}-${index}`;
+        index += 1;
+      }
+
+      usedIds.add(id);
+      return id;
+    };
+
+    headings.forEach((heading) => {
+      if (!heading.id) {
+        heading.id = createHeadingId(heading.textContent || 'section');
+      }
+
+      usedIds.add(heading.id);
+
+      const item = document.createElement('li');
+      item.className = `article-toc-item article-toc-level-${heading.tagName.slice(1)}`;
+
+      const link = document.createElement('a');
+      link.href = `#${heading.id}`;
+      link.textContent = heading.textContent || '未命名章节';
+      link.dataset.tocTarget = heading.id;
+
+      item.append(link);
+      tocList.append(item);
+    });
+
+    if (headings.length === 0) {
+      toc.hidden = true;
+    } else {
+      const links = Array.from(tocList.querySelectorAll<HTMLAnchorElement>('[data-toc-target]'));
+      let currentId = headings[0].id;
+      let framePending = false;
+
+      const setActiveLink = (id: string) => {
+        if (currentId === id) return;
+
+        currentId = id;
+        links.forEach((link) => {
+          const isActive = link.dataset.tocTarget === id;
+          link.classList.toggle('is-active', isActive);
+          link.toggleAttribute('aria-current', isActive);
+        });
+      };
+
+      const updateActiveHeading = () => {
+        framePending = false;
+        const currentHeading = headings.reduce((active, heading) => {
+          return heading.getBoundingClientRect().top <= 120 ? heading : active;
+        }, headings[0]);
+
+        setActiveLink(currentHeading.id);
+      };
+
+      links[0]?.classList.add('is-active');
+      links[0]?.setAttribute('aria-current', 'true');
+      updateActiveHeading();
+
+      window.addEventListener('scroll', () => {
+        if (!framePending) {
+          framePending = true;
+          window.requestAnimationFrame(updateActiveHeading);
+        }
+      }, { passive: true });
+    }
+  }
+</script>

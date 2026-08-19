@@ -1,0 +1,43 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import ArticleTableOfContents from '../components/ArticleTableOfContents.astro';
+import { site } from '../site.config';
+import '../styles/article.css';
+
+interface Props {
+  frontmatter: {
+    title?: string;
+    tags?: string[];
+    date?: string;
+  };
+}
+
+const { frontmatter } = Astro.props as Props;
+const tags = (frontmatter.tags || []).filter(Boolean).slice(0, 3);
+const pageTitle = frontmatter.title ? `${frontmatter.title} | ${site.name}` : site.name;
+---
+
+<BaseLayout pageTitle={pageTitle}>
+  <main class="main-content article-main">
+    <div class="article-layout">
+      <article class="article-panel glass-panel">
+        {(tags.length > 0 || frontmatter.date) && (
+          <header class="article-meta" aria-label="文章信息">
+            {tags.length > 0 && (
+              <div class="article-tags" aria-label="文章标签">
+                {tags.map(tag => <span class="article-tag">{tag}</span>)}
+              </div>
+            )}
+            {frontmatter.date && <time datetime={frontmatter.date}>{frontmatter.date}</time>}
+          </header>
+        )}
+
+        <div class="article-body" data-article-body>
+          <slot />
+        </div>
+      </article>
+
+      <ArticleTableOfContents />
+    </div>
+  </main>
+</BaseLayout>
